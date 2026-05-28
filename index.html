@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="每日一句">
+<meta name="theme-color" content="#1a1208">
+<title>每日一句</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink:     #1a1208;
+    --ink2:    #3d2e1a;
+    --gold:    #b8872a;
+    --gold2:   #e8c46a;
+    --cream:   #f5ede0;
+    --paper:   #ede0cc;
+    --muted:   #8a7560;
+    --neg:     #5c2d2d;
+    --neg-l:   #f5e8e8;
+    --pos:     #1d3a2a;
+    --pos-l:   #e8f2ec;
+    --radius:  16px;
+    --shadow:  0 8px 32px rgba(26,18,8,.18);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Serif TC', serif;
+    background: var(--ink);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 0 60px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* ── noise texture overlay ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ── header ── */
+  header {
+    width: 100%; text-align: center;
+    padding: 48px 24px 24px;
+    position: relative; z-index: 1;
+  }
+  .app-eyebrow {
+    font-family: 'Lora', serif;
+    font-size: 11px; letter-spacing: .25em;
+    color: var(--gold); text-transform: uppercase;
+    margin-bottom: 10px; opacity: .85;
+  }
+  .app-title {
+    font-size: clamp(26px, 7vw, 36px);
+    font-weight: 700; color: var(--cream);
+    letter-spacing: .06em;
+    text-shadow: 0 2px 12px rgba(184,135,42,.25);
+  }
+  .app-date {
+    margin-top: 8px;
+    font-size: 12px; color: var(--muted);
+    letter-spacing: .12em;
+  }
+  .divider {
+    width: 48px; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    margin: 16px auto 0;
+  }
+
+  /* ── main card ── */
+  .main-card {
+    width: min(480px, calc(100% - 32px));
+    background: var(--cream);
+    border-radius: var(--radius);
+    padding: 36px 32px 28px;
+    position: relative; z-index: 1;
+    box-shadow: var(--shadow), 0 0 0 1px rgba(184,135,42,.12);
+    animation: fadeUp .6s cubic-bezier(.22,1,.36,1) both;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(28px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .card-label {
+    font-size: 10px; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 18px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card-label::after {
+    content: ''; flex: 1; height: 1px;
+    background: linear-gradient(90deg, var(--paper), transparent);
+  }
+
+  .quote-text {
+    font-family: 'Noto Serif TC', serif;
+    font-size: clamp(18px, 5vw, 22px);
+    line-height: 1.85;
+    color: var(--ink2);
+    position: relative;
+    padding-left: 20px;
+    min-height: 80px;
+    transition: opacity .3s, transform .3s;
+  }
+  .quote-text::before {
+    content: '"';
+    font-family: 'Lora', serif;
+    font-size: 64px; line-height: 1;
+    color: var(--gold2); opacity: .5;
+    position: absolute; left: -8px; top: -12px;
+    pointer-events: none;
+  }
+  .quote-text.fade-out { opacity: 0; transform: translateY(-8px); }
+  .quote-text.fade-in  { animation: fadeIn .4s ease both; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .energy-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; letter-spacing: .1em;
+    padding: 4px 10px; border-radius: 20px;
+    margin-top: 18px; font-weight: 600;
+  }
+  .energy-badge.pos { background: var(--pos-l); color: var(--pos); }
+  .energy-badge.neg { background: var(--neg-l); color: var(--neg); }
+  .energy-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  /* ── buttons ── */
+  .btn-row {
+    margin-top: 26px;
+    display: flex; gap: 10px; flex-wrap: wrap;
+  }
+  .btn {
+    flex: 1; min-width: 120px;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 12px 18px; border: none; border-radius: 10px;
+    font-family: 'Noto Serif TC', serif;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: transform .15s, box-shadow .15s, background .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active { transform: scale(.96); }
+
+  .btn-primary {
+    background: var(--gold);
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(184,135,42,.35);
+  }
+  .btn-primary:hover { background: #c9962f; box-shadow: 0 6px 20px rgba(184,135,42,.45); }
+
+  .btn-ghost {
+    background: var(--paper);
+    color: var(--ink2);
+    box-shadow: 0 2px 8px rgba(26,18,8,.06);
+  }
+  .btn-ghost:hover { background: #e4d5be; }
+
+  /* ── section spacer ── */
+  .section {
+    width: min(480px, calc(100% - 32px));
+    position: relative; z-index: 1;
+    margin-top: 24px;
+    animation: fadeUp .6s .15s cubic-bezier(.22,1,.36,1) both;
+  }
+  .section-title {
+    font-size: 11px; letter-spacing: .2em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-title::before, .section-title::after {
+    content: ''; height: 1px; background: rgba(255,255,255,.08);
+  }
+  .section-title::before { width: 16px; }
+  .section-title::after  { flex: 1; }
+
+  /* ── add quote ── */
+  .add-box {
+    background: rgba(255,255,255,.04);
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+  .input-row {
+    display: flex; gap: 8px; align-items: flex-end;
+  }
+  textarea {
+    flex: 1; min-height: 72px; resize: none;
+    background: rgba(245,237,224,.07);
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 10px;
+    color: var(--cream);
+    font-family: 'Noto Serif TC', serif;
+    font-size: 14px; line-height: 1.7;
+    padding: 10px 14px;
+    outline: none;
+    transition: border .2s;
+    -webkit-appearance: none;
+  }
+  textarea::placeholder { color: var(--muted); }
+  textarea:focus { border-color: var(--gold); }
+
+  .energy-toggle {
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .toggle-btn {
+    width: 36px; height: 36px; border-radius: 8px; border: none; cursor: pointer;
+    font-size: 16px; display: flex; align-items: center; justify-content: center;
+    transition: transform .15s, opacity .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .toggle-btn.active-pos { background: var(--pos-l); }
+  .toggle-btn.active-neg { background: var(--neg-l); }
+  .toggle-btn:not(.active-pos):not(.active-neg) { background: rgba(255,255,255,.06); opacity: .5; }
+  .toggle-btn:active { transform: scale(.9); }
+
+  .add-btn {
+    margin-top: 12px; width: 100%;
+    padding: 11px; border: none; border-radius: 10px;
+    background: var(--gold); color: #fff;
+    font-family: 'Noto Serif TC', serif;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: background .15s, transform .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .add-btn:hover { background: #c9962f; }
+  .add-btn:active { transform: scale(.97); }
+
+  /* ── quote list ── */
+  .quote-list { display: flex; flex-direction: column; gap: 10px; }
+
+  .quote-item {
+    background: rgba(255,255,255,.04);
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex; gap: 12px; align-items: flex-start;
+    animation: fadeUp .35s cubic-bezier(.22,1,.36,1) both;
+    transition: background .2s;
+  }
+  .quote-item:hover { background: rgba(255,255,255,.07); }
+  .quote-item.built-in { border-left: 2px solid rgba(184,135,42,.4); }
+  .quote-item.user-added { border-left: 2px solid rgba(255,255,255,.18); }
+
+  .qi-tag {
+    flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; margin-top: 2px;
+  }
+  .qi-tag.pos { background: var(--pos-l); color: var(--pos); }
+  .qi-tag.neg { background: var(--neg-l); color: var(--neg); }
+
+  .qi-text {
+    flex: 1; font-size: 14px; line-height: 1.75;
+    color: rgba(245,237,224,.85);
+  }
+  .qi-source {
+    font-size: 10px; color: var(--muted); margin-top: 3px; letter-spacing: .05em;
+  }
+
+  .qi-del {
+    flex-shrink: 0; width: 28px; height: 28px;
+    background: rgba(255,255,255,.06); border: none; border-radius: 7px;
+    color: var(--muted); font-size: 14px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .15s, color .15s, transform .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .qi-del:hover { background: var(--neg-l); color: var(--neg); }
+  .qi-del:active { transform: scale(.88); }
+
+  /* ── toast ── */
+  .toast {
+    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: var(--ink2); color: var(--cream);
+    padding: 10px 22px; border-radius: 24px;
+    font-size: 13px; box-shadow: var(--shadow);
+    transition: transform .35s cubic-bezier(.22,1,.36,1), opacity .35s;
+    opacity: 0; pointer-events: none; z-index: 999;
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  /* ── footer ── */
+  footer {
+    position: relative; z-index: 1;
+    margin-top: 40px;
+    font-size: 10px; color: rgba(138,117,96,.5);
+    letter-spacing: .1em; text-align: center;
+  }
+
+  /* ── install hint (iOS) ── */
+  .install-hint {
+    width: min(480px, calc(100% - 32px));
+    position: relative; z-index: 1;
+    margin-top: 16px;
+    background: rgba(184,135,42,.08);
+    border: 1px solid rgba(184,135,42,.2);
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 12px; color: var(--gold2);
+    line-height: 1.7; display: none;
+  }
+  .install-hint b { font-weight: 600; }
+
+  @media (max-width: 400px) {
+    .main-card { padding: 28px 22px 22px; }
+    .quote-text { font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <p class="app-eyebrow">Daily Wisdom</p>
+  <h1 class="app-title">每日一句</h1>
+  <p class="app-date" id="dateLabel"></p>
+  <div class="divider"></div>
+</header>
+
+<!-- today's quote -->
+<div class="main-card">
+  <div class="card-label">今日語錄</div>
+  <p class="quote-text" id="quoteText"></p>
+  <div id="energyBadge" class="energy-badge"></div>
+  <div class="btn-row">
+    <button class="btn btn-ghost" onclick="drawRandom()">🎲 再抽一句</button>
+    <button class="btn btn-primary" onclick="showTodayQuote()">📅 回今日</button>
+  </div>
+</div>
+
+<!-- install hint -->
+<div class="install-hint" id="installHint">
+  📱 <b>加入主畫面：</b>點 Safari 下方的「分享」按鈕 → 選「加入主畫面」，即可像 APP 一樣使用！
+</div>
+
+<!-- add quote section -->
+<div class="section">
+  <p class="section-title">新增語錄</p>
+  <div class="add-box">
+    <div class="input-row">
+      <textarea id="newQuoteInput" placeholder="輸入你的語錄…" maxlength="120" rows="3"></textarea>
+      <div class="energy-toggle">
+        <button class="toggle-btn active-pos" id="posBtn" onclick="selectEnergy('pos')" title="正能量">☀️</button>
+        <button class="toggle-btn" id="negBtn" onclick="selectEnergy('neg')" title="負能量">🌧️</button>
+      </div>
+    </div>
+    <button class="add-btn" onclick="addQuote()">＋ 加入我的語錄</button>
+  </div>
+</div>
+
+<!-- all quotes -->
+<div class="section">
+  <p class="section-title">語錄庫 <span id="quoteCount" style="color:var(--gold);margin-left:4px"></span></p>
+  <div class="quote-list" id="quoteList"></div>
+</div>
+
+<footer>每一天，都值得一句話 · Made with ♥</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ───────────────────────────────────────────
+   Data
+─────────────────────────────────────────── */
+const BUILT_IN = [
+  { text: "每一天都是新的開始，充滿你從未想像過的可能。", energy: "pos" },
+  { text: "你比自己以為的更強大，只是還沒被逼出來而已。", energy: "pos" },
+  { text: "困難是偽裝成問題的機會，翻過去就是另一片天。", energy: "pos" },
+  { text: "只要還在前進，速度多慢都沒關係，重要的是沒有停下來。", energy: "pos" },
+  { text: "相信自己。你已經走了很遠，比昨天的你強太多了。", energy: "pos" },
+  { text: "笑容是最好的名片，也是給自己最好的禮物。", energy: "pos" },
+  { text: "陽光總在風雨後，黑暗之後必有黎明，撐住就贏了。", energy: "pos" },
+  { text: "你的努力，終將閃耀。即使現在沒有人看見。", energy: "pos" },
+  { text: "人生本來就沒有意義，意義是你自己選擇給的。", energy: "neg" },
+  { text: "不是所有努力都有回報，但不努力一定什麼都沒有。", energy: "neg" },
+  { text: "孤獨是人生的常態，學會與自己相處是一輩子的功課。", energy: "neg" },
+  { text: "有些門，關了就再也不會開了。別在已關的門前繼續等。", energy: "neg" },
+  { text: "世界不欠你什麼，但你欠自己一個誠實的交代。", energy: "neg" },
+  { text: "有時候，放棄也是一種需要勇氣的決定。", energy: "neg" },
+  { text: "比起失敗，從不嘗試才是真正無法原諒自己的遺憾。", energy: "neg" },
+];
+
+const STORAGE_KEY = "daily_quote_user_v1";
+
+let currentEnergy = "pos";
+let allQuotes = [];
+let currentIdx = -1;
+
+/* ───────────────────────────────────────────
+   Init
+─────────────────────────────────────────── */
+function init() {
+  setDateLabel();
+  loadUserQuotes();
+  buildQuotePool();
+  showTodayQuote();
+  renderList();
+  updateCount();
+  showInstallHint();
+  injectManifest();
+}
+
+function setDateLabel() {
+  const d = new Date();
+  const days = ["日","一","二","三","四","五","六"];
+  document.getElementById("dateLabel").textContent =
+    `${d.getFullYear()} 年 ${d.getMonth()+1} 月 ${d.getDate()} 日　星期${days[d.getDay()]}`;
+}
+
+function loadUserQuotes() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+
+function saveUserQuotes(arr) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+}
+
+function buildQuotePool() {
+  const user = loadUserQuotes();
+  allQuotes = [...BUILT_IN, ...user];
+}
+
+/* ───────────────────────────────────────────
+   Quote display
+─────────────────────────────────────────── */
+function showTodayQuote() {
+  buildQuotePool();
+  // deterministic daily seed
+  const d = new Date();
+  const seed = d.getFullYear() * 10000 + (d.getMonth()+1) * 100 + d.getDate();
+  const idx  = seed % allQuotes.length;
+  currentIdx = idx;
+  displayQuote(allQuotes[idx]);
+}
+
+function drawRandom() {
+  buildQuotePool();
+  let idx;
+  do { idx = Math.floor(Math.random() * allQuotes.length); } while (idx === currentIdx && allQuotes.length > 1);
+  currentIdx = idx;
+  const el = document.getElementById("quoteText");
+  el.classList.add("fade-out");
+  setTimeout(() => {
+    el.classList.remove("fade-out");
+    displayQuote(allQuotes[idx]);
+  }, 280);
+}
+
+function displayQuote(q) {
+  const el = document.getElementById("quoteText");
+  el.textContent = q.text;
+  el.classList.remove("fade-in");
+  void el.offsetWidth; // reflow
+  el.classList.add("fade-in");
+
+  const badge = document.getElementById("energyBadge");
+  if (q.energy === "pos") {
+    badge.className = "energy-badge pos";
+    badge.innerHTML = '<span class="energy-dot"></span> 正能量';
+  } else {
+    badge.className = "energy-badge neg";
+    badge.innerHTML = '<span class="energy-dot"></span> 負能量';
+  }
+}
+
+/* ───────────────────────────────────────────
+   Add / Delete
+─────────────────────────────────────────── */
+function selectEnergy(type) {
+  currentEnergy = type;
+  document.getElementById("posBtn").className = "toggle-btn" + (type === "pos" ? " active-pos" : "");
+  document.getElementById("negBtn").className = "toggle-btn" + (type === "neg" ? " active-neg" : "");
+}
+
+function addQuote() {
+  const input = document.getElementById("newQuoteInput");
+  const text  = input.value.trim();
+  if (!text) { showToast("請先輸入語錄內容！"); return; }
+
+  const userArr = loadUserQuotes();
+  userArr.push({ text, energy: currentEnergy, user: true });
+  saveUserQuotes(userArr);
+  input.value = "";
+  buildQuotePool();
+  renderList();
+  updateCount();
+  showToast("✓ 語錄已加入！");
+}
+
+function deleteQuote(globalIdx) {
+  const builtLen = BUILT_IN.length;
+  if (globalIdx < builtLen) { showToast("內建語錄不能刪除哦～"); return; }
+  const userIdx = globalIdx - builtLen;
+  const userArr = loadUserQuotes();
+  userArr.splice(userIdx, 1);
+  saveUserQuotes(userArr);
+  buildQuotePool();
+  renderList();
+  updateCount();
+  showToast("已刪除");
+}
+
+/* ───────────────────────────────────────────
+   Render list
+─────────────────────────────────────────── */
+function renderList() {
+  buildQuotePool();
+  const list = document.getElementById("quoteList");
+  list.innerHTML = "";
+
+  allQuotes.forEach((q, i) => {
+    const isUser  = i >= BUILT_IN.length;
+    const item    = document.createElement("div");
+    item.className = `quote-item ${isUser ? "user-added" : "built-in"}`;
+    item.style.animationDelay = `${i * 0.03}s`;
+
+    const tagClass = q.energy === "pos" ? "pos" : "neg";
+    const tagIcon  = q.energy === "pos" ? "☀" : "☁";
+    const source   = isUser ? "我的語錄" : "內建";
+
+    item.innerHTML = `
+      <div class="qi-tag ${tagClass}" title="${q.energy === 'pos' ? '正能量' : '負能量'}">${tagIcon}</div>
+      <div style="flex:1">
+        <div class="qi-text">${escHtml(q.text)}</div>
+        <div class="qi-source">${source}</div>
+      </div>
+      <button class="qi-del" onclick="deleteQuote(${i})" title="刪除">✕</button>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function updateCount() {
+  document.getElementById("quoteCount").textContent = `(${allQuotes.length})`;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+/* ───────────────────────────────────────────
+   Toast
+─────────────────────────────────────────── */
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+/* ───────────────────────────────────────────
+   Install hint (iOS Safari)
+─────────────────────────────────────────── */
+function showInstallHint() {
+  const ua = navigator.userAgent;
+  const isIOS    = /iphone|ipad|ipod/i.test(ua);
+  const isSafari = /safari/i.test(ua) && !/chrome|crios|fxios/i.test(ua);
+  const isStandalone = window.navigator.standalone;
+  if (isIOS && isSafari && !isStandalone) {
+    document.getElementById("installHint").style.display = "block";
+  }
+}
+
+/* ───────────────────────────────────────────
+   PWA manifest (dynamic inject)
+─────────────────────────────────────────── */
+function injectManifest() {
+  const manifest = {
+    name: "每日一句",
+    short_name: "每日一句",
+    start_url: ".",
+    display: "standalone",
+    background_color: "#1a1208",
+    theme_color: "#1a1208",
+    description: "每天一句話，正能量或負能量，都是生命的一部分。",
+    icons: [
+      { src: svgIcon(), sizes: "any", type: "image/svg+xml", purpose: "any maskable" }
+    ]
+  };
+  const blob = new Blob([JSON.stringify(manifest)], { type: "application/json" });
+  const url  = URL.createObjectURL(blob);
+  const link = document.createElement("link");
+  link.rel = "manifest"; link.href = url;
+  document.head.appendChild(link);
+}
+
+function svgIcon() {
+  const s = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='100' fill='%231a1208'/><text x='256' y='320' font-size='260' text-anchor='middle' font-family='serif' fill='%23b8872a'>句</text></svg>`;
+  return "data:image/svg+xml," + s;
+}
+
+/* ───────────────────────────────────────────
+   Service Worker (offline support)
+─────────────────────────────────────────── */
+if ('serviceWorker' in navigator) {
+  const swCode = `
+self.addEventListener('install', e => self.skipWaiting());
+self.addEventListener('fetch', e => e.respondWith(
+  caches.open('daily-quote-v1').then(cache =>
+    cache.match(e.request).then(r => r || fetch(e.request).then(res => {
+      cache.put(e.request, res.clone()); return res;
+    }).catch(() => r))
+  )
+));`;
+  const blob = new Blob([swCode], { type: "application/javascript" });
+  navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+}
+
+/* ───────────────────────────────────────────
+   Boot
+─────────────────────────────────────────── */
+init();
+</script>
+</body>
+</html>
